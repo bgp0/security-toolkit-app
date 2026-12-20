@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VaultKit — Password, Passphrase, QR &amp; Hash Toolkit</title>
+<meta name="description" content="VaultKit is a client-side security toolkit: strong password generator, strength checker, passphrase generator, QR code generator and hash tool. Nothing leaves your browser.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#" aria-label="VaultKit home">
+      <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"/></svg>
+      <span>Vault<strong>Kit</strong></span>
+    </a>
+    <p class="header-note">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+      100% client-side — nothing you type is sent anywhere
+    </p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Generate it. Check it. <span class="accent">Keep it local.</span></h1>
+    <p>Strong passwords, memorable passphrases, an honest strength check, QR codes and hashes — all computed in your browser with the Web Crypto API. No accounts, no servers, no tracking.</p>
+    <div class="hero-stats">
+      <div><strong>crypto.getRandomValues</strong><span>cryptographic randomness</span></div>
+      <div><strong>0 requests</strong><span>made with your secrets</span></div>
+      <div><strong>QR from scratch</strong><span>hand-written encoder, no libraries</span></div>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist" aria-label="Toolkit sections">
+    <button class="tab active" role="tab" aria-selected="true" data-tab="generator" id="tab-generator">Password Generator</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="strength" id="tab-strength">Strength Checker</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="passphrase" id="tab-passphrase">Passphrase</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="qr" id="tab-qr">QR Code</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="hash" id="tab-hash">Hash Tool</button>
+  </nav>
+
+  <!-- ============ PASSWORD GENERATOR ============ -->
+  <section class="panel active" id="panel-generator" role="tabpanel" aria-labelledby="tab-generator">
+    <div class="panel-head">
+      <h2>Password generator</h2>
+      <p>Random characters drawn with <code>crypto.getRandomValues</code> and rejection sampling, so every character in the pool is equally likely.</p>
+    </div>
+
+    <div class="output-box">
+      <output id="gen-output" class="mono output-text" aria-live="polite">Press generate</output>
+      <div class="output-actions">
+        <button class="btn btn-ghost" id="gen-regen" type="button" title="Generate a new password">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          Regenerate
+        </button>
+        <button class="btn btn-primary" id="gen-copy" type="button">Copy</button>
+      </div>
+    </div>
+    <p class="feedback" id="gen-feedback" aria-live="polite"></p>
+
+    <div class="entropy-row">
+      <div class="entropy-meter" aria-hidden="true"><div id="gen-entropy-bar"></div></div>
+      <p><strong id="gen-entropy">0 bits</strong> of entropy · <span id="gen-entropy-label">—</span> · pool of <span id="gen-pool">0</span> characters</p>
+    </div>
+
+    <div class="controls-grid">
+      <div class="control">
+        <label for="gen-length">Length <span class="value-badge" id="gen-length-value">20</span></label>
+        <input type="range" id="gen-length" min="8" max="64" value="20" step="1">
+        <div class="range-scale"><span>8</span><span>64</span></div>
+      </div>
+      <fieldset class="control toggles">
+        <legend>Include</legend>
+        <label class="switch-row"><input type="checkbox" id="gen-upper" checked><span>Uppercase <code>A–Z</code></span></label>
+        <label class="switch-row"><input type="checkbox" id="gen-lower" checked><span>Lowercase <code>a–z</code></span></label>
+        <label class="switch-row"><input type="checkbox" id="gen-digits" checked><span>Digits <code>0–9</code></span></label>
+        <label class="switch-row"><input type="checkbox" id="gen-symbols" checked><span>Symbols <code>!@#$%…</code></span></label>
+        <label class="switch-row"><input type="checkbox" id="gen-ambiguous"><span>Exclude ambiguous <code>Il1O0|</code></span></label>
+      </fieldset>
+    </div>
+    <p class="hint" id="gen-warning" hidden>Select at least one character set to generate a password.</p>
+
+    <div class="history-head">
+      <h3>Generated this session</h3>
+      <button class="btn btn-small btn-ghost" id="gen-history-clear" type="button">Clear history</button>
+    </div>
+    <p class="hint">Kept in memory only — never saved to disk or storage. Reloading the page wipes it.</p>
+    <ul class="history-list" id="gen-history"></ul>
+    <p class="hint" id="gen-history-empty">Nothing generated yet in this session.</p>
+  </section>
+
+  <!-- ============ STRENGTH CHECKER ============ -->
+  <section class="panel" id="panel-strength" role="tabpanel" aria-labelledby="tab-strength" hidden>
+    <div class="panel-head">
+      <h2>Password strength checker</h2>
+      <p>Type or paste a password to score it. The analysis happens on this page — the password is never stored, logged or sent anywhere.</p>
+    </div>
+
+    <label class="field-label" for="strength-input">Password to check</label>
+    <div class="input-row">
+      <input type="password" id="strength-input" class="mono" placeholder="Start typing…" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="btn btn-ghost" id="strength-toggle" type="button" aria-pressed="false">Show</button>
+    </div>
+
+    <div class="score-row">
+      <div class="score-meter" aria-hidden="true"><div id="strength-bar"></div></div>
+      <p class="score-text"><strong id="strength-score">0 / 100</strong> · <span id="strength-label">Waiting for input</span></p>
+    </div>
+    <div class="stat-cards">
+      <div class="stat-card"><span>Estimated entropy</span><strong id="strength-entropy">—</strong></div>
+      <div class="stat-card"><span>Offline crack time*</span><strong id="strength-crack">—</strong></div>
+      <div class="stat-card"><span>Length</span><strong id="strength-length">0</strong></div>
+    </div>
+    <p class="hint">*Rough estimate assuming a fast offline attack at 10 billion guesses per second against a leaked hash. Real-world resistance depends heavily on how the site stores passwords.</p>
+
+    <h3>Checks</h3>
+    <ul class="checks-list" id="strength-checks"></ul>
+
+    <h3>Suggestions</h3>
+    <ul class="suggestions-list" id="strength-suggestions">
+      <li>Start typing to get tailored suggestions.</li>
+    </ul>
+  </section>
+
+  <!-- ============ PASSPHRASE ============ -->
+  <section class="panel" id="panel-passphrase" role="tabpanel" aria-labelledby="tab-passphrase" hidden>
+    <div class="panel-head">
+      <h2>Passphrase generator</h2>
+      <p>Random words are easier to remember and type than random characters. Words are picked uniformly from a built-in list of <span id="phrase-wordlist-size">256</span> common words using cryptographic randomness.</p>
+    </div>
+
+    <div class="output-box">
+      <output id="phrase-output" class="mono output-text" aria-live="polite">Press generate</output>
+      <div class="output-actions">
+        <button class="btn btn-ghost" id="phrase-regen" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          Regenerate
+        </button>
+        <button class="btn btn-primary" id="phrase-copy" type="button">Copy</button>
+      </div>
+    </div>
+    <p class="feedback" id="phrase-feedback" aria-live="polite"></p>
+    <p class="entropy-line"><strong id="phrase-entropy">0 bits</strong> of entropy from word choice alone</p>
+
+    <div class="controls-grid">
+      <div class="control">
+        <label for="phrase-count">Words <span class="value-badge" id="phrase-count-value">5</span></label>
+        <input type="range" id="phrase-count" min="3" max="10" value="5" step="1">
+        <div class="range-scale"><span>3</span><span>10</span></div>
+      </div>
+      <div class="control">
+        <label for="phrase-separator">Separator</label>
+        <select id="phrase-separator">
+          <option value="-" selected>Hyphen (word-word)</option>
+          <option value="_">Underscore (word_word)</option>
+          <option value=".">Dot (word.word)</option>
+          <option value=" ">Space (word word)</option>
+          <option value="">None (wordword)</option>
+        </select>
+        <label class="switch-row"><input type="checkbox" id="phrase-capitalize" checked><span>Capitalize each word</span></label>
+        <label class="switch-row"><input type="checkbox" id="phrase-number"><span>Add a random number</span></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ QR CODE ============ -->
+  <section class="panel" id="panel-qr" role="tabpanel" aria-labelledby="tab-qr" hidden>
+    <div class="panel-head">
+      <h2>QR code generator</h2>
+      <p>Encoded from scratch in vanilla JavaScript — byte mode, error-correction level M, Reed–Solomon over GF(256), automatic version (1–10) and mask selection. No QR library, no server: your text never leaves the page.</p>
+    </div>
+
+    <div class="qr-layout">
+      <div class="qr-controls">
+        <label class="field-label" for="qr-input">Text or URL</label>
+        <textarea id="qr-input" rows="4" placeholder="https://example.com" spellcheck="false">https://bgp0.github.io/security-toolkit-app/</textarea>
+        <p class="hint"><span id="qr-bytes">0</span> bytes · capacity at level M, version 10: 213 bytes</p>
+        <p class="hint warn" id="qr-error" hidden></p>
+
+        <div class="control">
+          <label for="qr-size">Image size <span class="value-badge" id="qr-size-value">320 px</span></label>
+          <input type="range" id="qr-size" min="160" max="640" value="320" step="16">
+          <div class="range-scale"><span>160</span><span>640</span></div>
+        </div>
+
+        <div class="control">
+          <label for="qr-fg">Module colour</label>
+          <select id="qr-fg">
+            <option value="#0b1220" selected>Near black</option>
+            <option value="#14532d">Deep green</option>
+            <option value="#1e3a8a">Deep blue</option>
+            <option value="#7f1d1d">Deep red</option>
+          </select>
+        </div>
+
+        <div class="qr-actions">
+          <button class="btn btn-primary" id="qr-download" type="button">Download PNG</button>
+          <button class="btn btn-ghost" id="qr-copy" type="button">Copy image</button>
+        </div>
+        <p class="feedback" id="qr-feedback" aria-live="polite"></p>
+        <p class="hint" id="qr-meta"></p>
+      </div>
+
+      <div class="qr-preview">
+        <div class="qr-frame"><canvas id="qr-canvas" width="320" height="320" aria-label="Generated QR code"></canvas></div>
+        <p class="hint">Scan it with your phone camera to verify.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ HASH TOOL ============ -->
+  <section class="panel" id="panel-hash" role="tabpanel" aria-labelledby="tab-hash" hidden>
+    <div class="panel-head">
+      <h2>Hash tool</h2>
+      <p>SHA-256 and SHA-1 digests computed with <code>crypto.subtle.digest</code>. Useful for checking file fingerprints and comparing values — remember that a plain hash is <em>not</em> a safe way to store passwords.</p>
+    </div>
+
+    <label class="field-label" for="hash-input">Text to hash</label>
+    <textarea id="hash-input" rows="4" placeholder="Type or paste text…" spellcheck="false"></textarea>
+
+    <div class="hash-results">
+      <div class="hash-row">
+        <div>
+          <span class="hash-name">SHA-256</span>
+          <output id="hash-sha256" class="mono hash-value">—</output>
+        </div>
+        <button class="btn btn-ghost btn-small" id="hash-copy-256" type="button">Copy</button>
+      </div>
+      <div class="hash-row">
+        <div>
+          <span class="hash-name">SHA-1 <span class="hint">(legacy — collisions are practical)</span></span>
+          <output id="hash-sha1" class="mono hash-value">—</output>
+        </div>
+        <button class="btn btn-ghost btn-small" id="hash-copy-1" type="button">Copy</button>
+      </div>
+    </div>
+    <p class="feedback" id="hash-feedback" aria-live="polite"></p>
+
+    <h3>Compare two hashes</h3>
+    <div class="compare-grid">
+      <div>
+        <label class="field-label" for="hash-compare-a">Hash A</label>
+        <input type="text" id="hash-compare-a" class="mono" placeholder="Paste first hash" spellcheck="false" autocomplete="off">
+      </div>
+      <div>
+        <label class="field-label" for="hash-compare-b">Hash B</label>
+        <input type="text" id="hash-compare-b" class="mono" placeholder="Paste second hash" spellcheck="false" autocomplete="off">
+      </div>
+    </div>
+    <p class="compare-result" id="hash-compare-result" aria-live="polite">Paste two hashes to compare them (case and surrounding spaces are ignored).</p>
+  </section>
+
+  <section class="privacy-note">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+    <div>
+      <h2>Your secrets stay on this device</h2>
+      <p>VaultKit is a static page with zero external dependencies. Passwords, passphrases, QR text and hashes are processed entirely in your browser — nothing is uploaded, stored in localStorage, or tracked. The generated-password history lives only in page memory and disappears on reload. You can even save this page and use it offline.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>VaultKit — a client-side security toolkit demo. Built with plain HTML, CSS and JavaScript.</p>
+    <p class="hint">Tip: use a unique password or passphrase for every account, ideally stored in a reputable password manager, and enable two-factor authentication where available.</p>
+  </div>
+</footer>
+
+<script src="js/main.js"></script>
+</body>
+</html>
